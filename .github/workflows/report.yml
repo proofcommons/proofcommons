@@ -7,10 +7,10 @@
 #     commenting, merging or writing the ledger, scripts/report.py re-fetches the
 #     pull request from the API and re-checks state, head SHA, changed paths and the
 #     author's registration in people/.
-#   * Pushing to main with GITHUB_TOKEN: the repository ruleset / branch protection
-#     must allow the github-actions app to push to main (add it to the bypass list
-#     of the ruleset, or do not require pull requests for it). Otherwise the ledger
-#     commit is rejected and the job fails after the merge.
+#   * Pushing to main: the "main: pull requests only" ruleset lets deploy keys
+#     bypass it, so the ledger commit is pushed over SSH with the deploy key in the
+#     BOT_DEPLOY_KEY secret (see .github/MAINTAINERS.md). The merge itself uses
+#     GITHUB_TOKEN: Proofs/ has no code owner, so the ruleset needs no review there.
 #   * actions: read is needed to download the artifact of the triggering run.
 name: report
 
@@ -32,7 +32,7 @@ jobs:
     # A cancelled verify run (superseded by a newer push) has no artifact.
     if: github.event.workflow_run.conclusion != 'cancelled'
     steps:
-      - name: Check out main (trusted; the token stays in the git config for pushing)
+      - name: Check out main (trusted; the token stays in the git config for fetching)
         uses: actions/checkout@v4
         with:
           ref: main
@@ -41,6 +41,27 @@ jobs:
         run: |
           git config user.name "proofcommons-bot"
           git config user.email "bot@proofcommons.org"
+
+      # The "main: pull requests only" ruleset lets deploy keys bypass it, and GitHub
+      # does not offer the Actions app as a bypass actor for organisation repositories,
+      # so pushes to main go over SSH with the deploy key in the BOT_DEPLOY_KEY secret.
+      # Fetching, the API and merging keep using GITHUB_TOKEN. Without the secret the
+      # step only warns; pushes then use GITHUB_TOKEN, which that ruleset rejects.
+      - name: Push over SSH with the deploy key
+        env:
+          BOT_DEPLOY_KEY: ${{ secrets.BOT_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$BOT_DEPLOY_KEY" ]; then
+            echo "::warning::secret BOT_DEPLOY_KEY is not set; pushing with GITHUB_TOKEN"
+            exit 0
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$BOT_DEPLOY_KEY" > ~/.ssh/bot_deploy_key
+          chmod 600 ~/.ssh/bot_deploy_key
+          gh api meta --jq '.ssh_keys[]' | sed 's/^/github.com /' >> ~/.ssh/known_hosts
+          git config core.sshCommand "ssh -i ~/.ssh/bot_deploy_key -o IdentitiesOnly=yes"
+          git remote set-url --push origin "git@github.com:${{ github.repository }}.git"
 
       - name: Download verify result
         env:

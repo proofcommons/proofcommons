@@ -37,6 +37,27 @@ jobs:
           git config user.name "proofcommons-bot"
           git config user.email "bot@proofcommons.org"
 
+      # The "main: pull requests only" ruleset lets deploy keys bypass it, and GitHub
+      # does not offer the Actions app as a bypass actor for organisation repositories,
+      # so pushes to main go over SSH with the deploy key in the BOT_DEPLOY_KEY secret.
+      # Fetching and the API keep using GITHUB_TOKEN. Without the secret the step only
+      # warns; pushes then use GITHUB_TOKEN, which that ruleset rejects.
+      - name: Push over SSH with the deploy key
+        env:
+          BOT_DEPLOY_KEY: ${{ secrets.BOT_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$BOT_DEPLOY_KEY" ]; then
+            echo "::warning::secret BOT_DEPLOY_KEY is not set; pushing with GITHUB_TOKEN"
+            exit 0
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$BOT_DEPLOY_KEY" > ~/.ssh/bot_deploy_key
+          chmod 600 ~/.ssh/bot_deploy_key
+          gh api meta --jq '.ssh_keys[]' | sed 's/^/github.com /' >> ~/.ssh/known_hosts
+          git config core.sshCommand "ssh -i ~/.ssh/bot_deploy_key -o IdentitiesOnly=yes"
+          git remote set-url --push origin "git@github.com:${{ github.repository }}.git"
+
       - name: Check the ORCID record and register
         env:
           GH_TOKEN: ${{ github.token }}

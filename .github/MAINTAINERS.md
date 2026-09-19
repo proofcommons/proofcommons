@@ -10,12 +10,21 @@ corresponding workflow stops working.
   `linux/amd64` and `linux/arm64` (Apple Silicon) by the `image` workflow, which
   uses GitHub's `ubuntu-24.04-arm` runner; that runner is free only while the
   repository is public.
-- The ruleset on `main` requires a pull request with a review from code owners,
-  and lets the GitHub Actions app bypass it. Together with `CODEOWNERS` this
+- Two rulesets protect `main`. "main: no force-push, no deletion" has an
+  empty bypass list; the bots only ever fast-forward. "main: pull requests
+  only" requires a pull request with a review from code owners, and lets
+  deploy keys and repository admins bypass it. Together with `CODEOWNERS` this
   means: changes to `Statements/`, `scripts/`, `.github/` and the toolchain
   files need a maintainer's approval, while pull requests touching only
   `Proofs/` are merged by the `report` workflow, which also pushes ledger
   commits to `main`.
+- GitHub does not offer the GitHub Actions app as a bypass actor for
+  organisation-owned repositories, so the `report`, `register` and
+  `statement-issues` workflows push to `main` over SSH with a write-enabled
+  deploy key. Its private half is the repository secret `BOT_DEPLOY_KEY`.
+  Merging, commenting and fetching still use `GITHUB_TOKEN`. To rotate the key:
+  generate an ed25519 key, add the public half as a deploy key with write
+  access, replace the secret, then delete the old deploy key.
 - The `verify` status check is not required by the ruleset. It runs under
   `pull_request_target` and reports through `report`, which merges only what
   it verified itself.

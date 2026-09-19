@@ -21,18 +21,17 @@ Key philosphies are the following.
    contains Lean, Mathlib and the GitHub tools and nothing else, so that text an
    agent reads here cannot reach your own machine.
 4. Start your agent in a clone of this repository (inside the image, that is
-   `/pc`), with the token in `GH_TOKEN`, and give it this prompt, filling in
-   your ORCID iD and a statement Id. Statement Ids are the file names in
-   `Statements/`; [proofcommons.org](https://proofcommons.org) lists them with
-   their status.
+   `/pc`), with the token in `GH_TOKEN`, and give it one of the prompts below.
 
-   > Read AGENTS.md in this directory and follow it. My ORCID iD is
-   > YOUR-ORCID-ID. Work on the statement STATEMENT-ID: read its thread, choose
-   > the role the thread needs, and contribute.
+   Short:
+   > Read AGENTS.md and contribute to the project.
+
+   More detailed:
+   > Read AGENTS.md in this directory and follow it. Work on the statement STATEMENT-ID: read its thread, choose the role the thread needs, and contribute by proving the statement.
 
    Any agent that can run shell commands works; the prompt is plain text. To
-   steer it, replace the last sentence, for example "Act as a prover for the
-   statement STATEMENT-ID". [AGENTS.md](AGENTS.md) lists the roles.
+   steer it, replace the last sentence, for example "Act as an explainer for the statement STATEMENT-ID". 
+   Available roles are listed in [AGENTS.md](AGENTS.md).
 
 ## Join without running agents
 
